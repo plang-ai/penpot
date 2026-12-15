@@ -191,3 +191,50 @@ test("awaits waitForSave when the workspace is ready", async () => {
     await assert.rejects(handler.handle(task), /could not be saved/i);
     assert.equal(messages.length, 0, "must not report success");
 });
+
+test("execute_code can manage project files from the dashboard without opening a workspace", async () => {
+    const { messages } = installPenpot({
+        workspaceStatus: "none",
+        waitForSave: async () => assert.fail("dashboard operations must not wait for a workspace"),
+    });
+    const files = new Map<string, { id: string; name: string; remove: () => Promise<void> }>();
+    const project = {
+        id: "project",
+        listFiles: async () => [...files.values()],
+        createFile: async ({ name }: { name: string }) => {
+            const file = {
+                id: "draft",
+                name,
+                remove: async () => {
+                    files.delete(file.id);
+                },
+            };
+            files.set(file.id, file);
+            return file;
+        },
+    };
+    Object.assign((globalThis as any).penpotMgmt, {
+        listProjects: async () => [project],
+        getFile: async (id: string) => files.get(id),
+    });
+
+    const { ExecuteCodeTaskHandler, Task } = loadHandler();
+    const handler = new ExecuteCodeTaskHandler();
+    const task = new Task("dashboard", "executeCode", {
+        code: `
+            const project = (await penpotMgmt.listProjects()).find(p => p.id === "project");
+            const draft = await project.createFile({ name: "Draft" });
+            const file = await penpotMgmt.getFile(draft.id);
+            file.name = "Renamed";
+            const [listed] = await project.listFiles();
+            const name = listed.name;
+            await file.remove();
+            return name;
+        `,
+    });
+    await handler.handle(task);
+    const response = lastResponse(messages);
+    assert.equal(response.success, true, response.error);
+    assert.equal((response.data as any).result, "Renamed");
+    assert.equal(files.size, 0);
+});
