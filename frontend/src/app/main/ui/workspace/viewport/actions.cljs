@@ -270,15 +270,18 @@
      (when (or (dom/class? (dom/get-target event) "viewport-controls")
                (dom/child? (dom/get-target event) (dom/query ".grid-layout-editor"))
                (dom/class? (dom/get-target event) "viewport-selrect"))
-       (let [position (dom/get-client-position event)]
+       (let [position (dom/get-client-position event)
+             shape    @hover
+             params   {:position position
+                       :canvas-position (uwvv/point->viewport position)
+                       :file-id (:current-file-id @st/state)
+                       :page-id (:current-page-id @st/state)}]
          ;; Delayed callback because we need to wait to the previous context menu to be closed
          (ts/schedule
           #(st/emit!
-            (if (and (not read-only?) (some? @hover))
-              (dw/show-shape-context-menu {:position position
-                                           :shape @hover
-                                           :hover-ids @hover-ids})
-              (dw/show-context-menu {:position position})))))))))
+            (if (and (not read-only?) (some? shape))
+              (dw/show-shape-context-menu (assoc params :shape shape :hover-ids @hover-ids))
+              (dw/show-context-menu params)))))))))
 
 (defn on-menu-selected
   [hover hover-ids selected read-only?]
@@ -289,7 +292,12 @@
      (dom/stop-propagation event)
      (when-not read-only?
        (let [position (dom/get-client-position event)]
-         (st/emit! (dw/show-shape-context-menu {:position position :hover-ids @hover-ids})))))))
+         (st/emit! (dw/show-shape-context-menu
+                    {:position position
+                     :canvas-position (uwvv/point->viewport position)
+                     :file-id (:current-file-id @st/state)
+                     :page-id (:current-page-id @st/state)
+                     :hover-ids @hover-ids})))))))
 
 (defn on-pointer-up
   [disable-paste-ref]

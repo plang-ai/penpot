@@ -11,6 +11,22 @@ function sleep(ms: number): Promise<void> {
 }
 
 describe('Events', () => {
+  test('context menu registration does not trigger the action', async (ctx) => {
+    let fired = false;
+    const id = ctx.penpot.on(
+      'contextmenu',
+      () => {
+        fired = true;
+      },
+      {
+        label: 'Inspect target',
+        contexts: ['shape', 'viewport', 'thread', 'comment'],
+      },
+    );
+    ctx.penpot.off(id);
+    expect(fired).toBe(false);
+  });
+
   test('selectionchange fires with the selected ids', async (ctx) => {
     const rect = ctx.penpot.createRectangle();
     ctx.board.appendChild(rect);

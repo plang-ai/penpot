@@ -108,6 +108,7 @@
    [frontend-tests.main-errors-test]
    [frontend-tests.main.refs-test]
    [frontend-tests.plugins.comments-test]
+   [frontend-tests.plugins.context-menu-test]
    [frontend-tests.plugins.context-shapes-test]
    [frontend-tests.plugins.creation-parent-test]
    [frontend-tests.plugins.events-test]
@@ -397,6 +398,7 @@
    'frontend-tests.logic.wasm-modifiers-nil-id-test
    'frontend-tests.logic.wasm-pixel-snap-test
    'frontend-tests.plugins.comments-test
+   'frontend-tests.plugins.context-menu-test
    'frontend-tests.plugins.context-shapes-test
    'frontend-tests.plugins.creation-parent-test
    'frontend-tests.plugins.events-test

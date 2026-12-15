@@ -140,6 +140,7 @@
     "EventsMap": [
       "contentrollback",
       "contentsave",
+      "contextmenu",
       "filechange",
       "finish",
       "logout",
@@ -3036,6 +3037,12 @@
       }
     },
     "EventsMap": {
+      "contextmenu": {
+        "decl": "EventsMap",
+        "kind": "get",
+        "type": null,
+        "array": false
+      },
       "workspacechange": {
         "decl": "EventsMap",
         "kind": "get",

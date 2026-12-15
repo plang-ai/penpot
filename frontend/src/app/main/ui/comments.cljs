@@ -26,6 +26,7 @@
    [app.main.ui.ds.controls.checkbox :refer [checkbox*]]
    [app.main.ui.ds.foundations.assets.icon :refer [icon*] :as i]
    [app.main.ui.hooks :as h]
+   [app.plugins.context-menu :as pcm]
    [app.util.dom :as dom]
    [app.util.i18n :as i18n :refer [tr]]
    [app.util.keyboard :as kbd]
@@ -901,12 +902,29 @@
                                   :is-disabled disabled?}]]
       [:> mentions-panel*]]]))
 
+(mf/defc plugin-comment-actions*
+  {::mf/private true}
+  [{:keys [actions target]}]
+  [:*
+   (for [{:keys [id key title]} actions]
+     [:li {:key key
+           :class (stl/css :dropdown-menu-option)
+           :on-click (fn [event]
+                       (dom/stop-propagation event)
+                       (st/emit! (dcm/hide-comment-options))
+                       (pcm/invoke id target @st/state))}
+      title])])
+
 (mf/defc comment-floating-thread-header*
   {::mf/private true}
-  [{:keys [thread origin]}]
+  [{:keys [thread origin context-thread]}]
   (let [owner    (dcm/get-owner thread)
         profile  (mf/deref refs/profile)
         options  (mf/deref ref:comments-local-options)
+
+        target   (pcm/discussion-target context-thread nil)
+        actions  (pcm/get-actions (mf/deref pcm/actions) target @st/state)
+        owner?   (= (:id profile) (:id owner))
 
         toggle-resolved
         (mf/use-fn
@@ -956,7 +974,7 @@
         [:> checkbox* {:class (stl/css :checkbox-wrapper)
                        :checked (:is-resolved thread)
                        :on-change toggle-resolved}])
-      (when (= (:id profile) (:id owner))
+      (when (or owner? (seq actions))
         [:> icon-button* {:variant "ghost"
                           :aria-label (tr "labels.options")
                           :on-click on-toggle-options
@@ -964,17 +982,22 @@
      [:& dropdown {:show (= options uuid/zero)
                    :on-close on-hide-options}
       [:ul {:class (stl/css :dropdown-menu)}
-       [:li {:class (stl/css :dropdown-menu-option)
-             :on-click on-delete-thread}
-        (tr "labels.delete-comment-thread")]]]]))
+       (when owner?
+         [:li {:class (stl/css :dropdown-menu-option)
+               :on-click on-delete-thread}
+          (tr "labels.delete-comment-thread")])
+       [:> plugin-comment-actions* {:actions actions :target target}]]]]))
 
 (mf/defc comment-floating-thread-item*
   {::mf/private true}
-  [{:keys [comment thread]}]
+  [{:keys [comment thread context-thread]}]
   (let [owner    (dcm/get-owner comment)
         profile  (mf/deref refs/profile)
         options  (mf/deref ref:comments-local-options)
         edition? (mf/use-state false)
+        target   (pcm/discussion-target context-thread comment)
+        actions  (pcm/get-actions (mf/deref pcm/actions) target @st/state)
+        owner?   (= (:id profile) (:id owner))
 
         on-toggle-options
         (mf/use-fn
@@ -1021,7 +1044,7 @@
         [:div {:class (stl/css :author-timeago)}
          (ct/timeago (:modified-at comment))]]
 
-       (when (= (:id profile) (:id owner))
+       (when (or owner? (seq actions))
          [:> icon-button* {:variant "ghost"
                            :aria-label (tr "labels.options")
                            :on-click on-toggle-options
@@ -1038,13 +1061,15 @@
      [:& dropdown {:show (= options (:id comment))
                    :on-close on-hide-options}
       [:ul {:class (stl/css :dropdown-menu)}
-       [:li {:class (stl/css :dropdown-menu-option)
-             :on-click on-edit-clicked}
-        (tr "labels.edit")]
-       (when-not thread
+       (when owner?
+         [:li {:class (stl/css :dropdown-menu-option)
+               :on-click on-edit-clicked}
+          (tr "labels.edit")])
+       (when (and owner? (not thread))
          [:li {:class (stl/css :dropdown-menu-option)
                :on-click on-delete-comment}
-          (tr "labels.delete-comment")])]]]))
+          (tr "labels.delete-comment")])
+       [:> plugin-comment-actions* {:actions actions :target target}]]]]))
 
 (defn make-comments-ref
   [thread-id]
@@ -1062,6 +1087,7 @@
                         (some? position-modifier)
                         (gpt/transform position-modifier))
 
+        context-thread (when (not= origin :viewer) (assoc thread :position base-pos))
         max-height    (when (some? viewport) (int (* (:height viewport) 0.5)))
 
         ;; We should probably look for a better way of doing this.
@@ -1127,14 +1153,16 @@
 
         [:div {:class (stl/css :floating-thread-header)}
          [:> comment-floating-thread-header* {:thread thread
+                                              :context-thread context-thread
                                               :origin origin}]]
 
         [:div {:class (stl/css :floating-thread-main)}
          [:> comment-floating-thread-item* {:comment first-comment
+                                            :context-thread context-thread
                                             :thread thread}]
          (for [item (rest comments)]
            [:* {:key (dm/str (:id item))}
-            [:> comment-floating-thread-item* {:comment item}]])]
+            [:> comment-floating-thread-item* {:comment item :context-thread context-thread}]])]
 
         [:> comment-reply-form* {:on-submit on-submit
                                  :on-cancel (when (= origin :viewer) on-cancel)}]

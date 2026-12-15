@@ -123,10 +123,30 @@ export interface Penpot extends Omit<
    * penpot.on('pagechange', () => {...do something});
    * ```
    */
-  on<T extends keyof EventsMap>(
+  on<T extends Exclude<keyof EventsMap, 'contextmenu'>>(
     type: T,
     callback: (event: EventsMap[T]) => void,
     props?: { [key: string]: unknown },
+  ): symbol;
+
+  /**
+   * Adds an action while the plugin is running. Only choosing the action
+   * fires the callback. Requires content:read and, for threads or comments,
+   * comment:read. Coordinates are in page units. No comment text is sent.
+   * Use off(id) to remove the action.
+   *
+   * @example
+   * ```js
+   * const id = penpot.on('contextmenu', target => {
+   *   // Let the user choose a recipient and add a note in the plugin UI.
+   *   penpot.ui.sendMessage({ type: 'choose-recipient', target });
+   * }, {label: 'Send to agent', contexts: ['shape', 'viewport', 'thread', 'comment']});
+   * ```
+   */
+  on(
+    type: 'contextmenu',
+    callback: (event: ContextMenuTarget) => void,
+    props: { label: string; contexts: ContextMenuTarget['kind'][] },
   ): symbol;
 
   /**
@@ -1844,6 +1864,18 @@ export interface Ellipse extends ShapeBase {
   fills: Fill[];
 }
 
+/** Snapshot of the workspace target chosen by the user. */
+export type ContextMenuTarget = {
+  fileId: string;
+  pageId: string;
+  position: { x: number; y: number };
+} & (
+  | { kind: 'viewport' }
+  | { kind: 'shape'; shapeIds: string[] }
+  | { kind: 'thread'; threadId: string }
+  | { kind: 'comment'; threadId: string; commentId: string }
+);
+
 /**
  * Represents a mapping of events to their corresponding types in Penpot.
  * This interface provides information about various events that can be triggered in the application.
@@ -1856,6 +1888,7 @@ export interface Ellipse extends ShapeBase {
  * ```
  */
 export interface EventsMap {
+  readonly contextmenu: ContextMenuTarget;
   readonly workspacechange: WorkspaceContext;
   readonly logout: void;
   /**

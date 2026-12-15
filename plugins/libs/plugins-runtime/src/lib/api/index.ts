@@ -45,6 +45,7 @@ export const validEvents = [
   'selectionchange',
   'themechange',
   'shapechange',
+  'contextmenu',
   'contentsave',
   'contentrollback',
 ] as const;
@@ -182,6 +183,31 @@ export function createApi(
 
       // To suscribe to events needs the read permission
       checkPermission('content:read', false);
+
+      if (type === 'contextmenu') {
+        const options = z
+          .object({
+            label: z
+              .string()
+              .trim()
+              .min(1)
+              .max(64)
+              .regex(/^[^\u0000-\u001f\u007f]+$/),
+            contexts: z
+              .array(z.enum(['viewport', 'shape', 'thread', 'comment']))
+              .min(1)
+              .max(4),
+          })
+          .parse(props);
+        if (
+          options.contexts.some(
+            (value) => value === 'thread' || value === 'comment',
+          )
+        ) {
+          checkPermission('comment:read', false);
+        }
+        return plugin.registerListener(type, callback, options);
+      }
 
       return plugin.registerListener(type, callback, props);
     },

@@ -212,6 +212,47 @@ describe('Plugin api', () => {
     });
   });
 
+  describe('context menu actions', () => {
+    it('validates options before installing a listener', () => {
+      const callback = vi.fn();
+      for (const label of ['', '  ', 'x'.repeat(65)]) {
+        expect(() =>
+          api.penpot.on('contextmenu', callback, {
+            label,
+            contexts: ['shape'],
+          }),
+        ).toThrow();
+      }
+      expect(() =>
+        api.penpot.on('contextmenu', callback, { label: 'Send', contexts: [] }),
+      ).toThrow();
+      expect(pluginManager.registerListener).not.toHaveBeenCalled();
+    });
+
+    it('requires comment access before registering a mixed action', () => {
+      const { penpot } = createApi({
+        ...pluginManager,
+        manifest: { ...pluginManager.manifest, permissions: ['content:read'] },
+      } as any);
+      const callback = vi.fn();
+      expect(() =>
+        penpot.on('contextmenu', callback, {
+          label: 'Send',
+          contexts: ['shape', 'thread'],
+        }),
+      ).toThrow('comment:read');
+      expect(pluginManager.registerListener).not.toHaveBeenCalled();
+      const options = { label: 'Send', contexts: ['viewport' as const] };
+      penpot.on('contextmenu', callback, options);
+      expect(pluginManager.registerListener).toHaveBeenCalledWith(
+        'contextmenu',
+        callback,
+        options,
+      );
+      expect(callback).not.toHaveBeenCalled();
+    });
+  });
+
   describe('ui', () => {
     describe.concurrent('permissions', () => {
       const api = createApi({

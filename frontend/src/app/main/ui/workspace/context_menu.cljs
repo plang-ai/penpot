@@ -37,6 +37,7 @@
    [app.main.ui.context :as ctx]
    [app.main.ui.ds.foundations.assets.icon :refer [icon*] :as i]
    [app.main.ui.workspace.sidebar.assets.common :as cmm]
+   [app.plugins.context-menu :as pcm]
    [app.util.clipboard :as clipboard]
    [app.util.debug :as dbg]
    [app.util.dom :as dom]
@@ -1174,6 +1175,8 @@
 (mf/defc context-menu*
   []
   (let [mdata        (mf/deref menu-ref)
+        target       (pcm/canvas-target mdata)
+        actions      (pcm/get-actions (mf/deref pcm/actions) target @st/state)
         top          (- (get-in mdata [:position :y]) 20)
         left         (get-in mdata [:position :x])
         dropdown-ref (mf/use-ref)
@@ -1226,4 +1229,8 @@
            :grid-cells [:> grid-cells-context-menu* {:mdata mdata}]
            :guide      [:> guide-color-context-menu* {:mdata mdata}]
            :text       [:> text-context-menu* {:mdata mdata}]
-           [:> viewport-context-menu* {:mdata mdata}]))]]]))
+           [:> viewport-context-menu* {:mdata mdata}]))
+       (for [{:keys [id key title]} actions]
+         [:> menu-entry* {:key key
+                          :title title
+                          :on-click #(pcm/invoke id target @st/state)}])]]]))

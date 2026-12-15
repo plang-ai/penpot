@@ -10,10 +10,12 @@
    [app.main.data.helpers :as dsh]
    [app.main.data.persistence :as dps]
    [app.main.store :as st]
+   [app.plugins.context-menu :as menu]
    [app.plugins.file :as file]
    [app.plugins.management :as management]
    [app.plugins.page :as page]
    [app.plugins.parser :as parser]
+   [app.plugins.register :as reg]
    [app.plugins.shape :as shape]
    [app.util.object :as obj]
    [app.util.theme :as theme]
@@ -135,9 +137,10 @@
 
 (defn add-listener
   [type plugin-id callback props]
-  (let [plugin-id (parser/parse-id plugin-id)
-        props (parse-props props)
-        key (js/Symbol)
+  (let [raw-props props
+        plugin-id (parser/parse-id plugin-id)
+        props     (parse-props props)
+        key       (js/Symbol)
 
         ;; We wrap the callback in an exception handler so the plugins
         ;; don't crash the application
@@ -153,8 +156,18 @@
         ;; We also debounce the callbacks so we don't get too many at the same time
         debounced-callback (gf/debounce safe-callback 10)]
 
-    (if (= "contentrollback" type)
+    (case type
+      "contextmenu"
+      (let [id (str plugin-id)]
+        (menu/register key (:name (reg/get-plugin id)) raw-props safe-callback
+                       (fn [kind]
+                         (and (reg/has-permission? id "content:read")
+                              (or (not (#{"thread" "comment"} kind))
+                                  (reg/has-permission? id "comment:read"))))))
+
+      "contentrollback"
       (swap! subscriptions assoc key (subscribe-rollbacks safe-callback))
+
       (add-watch
        st/state key
        (fn [_ _ old-val new-val]
@@ -177,4 +190,5 @@
   (when-let [subscription (get @subscriptions key)]
     (rx/dispose! subscription)
     (swap! subscriptions dissoc key))
+  (menu/unregister key)
   (remove-watch st/state key))
